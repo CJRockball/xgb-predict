@@ -13,14 +13,16 @@ from app.api.endpoints import health, predict, gui
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.models.model_loader import ModelLoader
+from app.models.predictor import PersonalityPredictor  # Add this import
 
-# Global model loader instance
+# Global instances - both model loader and predictor
 model_loader = None
+predictor = None  # Add global predictor instance
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application lifecycle - startup and shutdown events."""
-    global model_loader
+    global model_loader, predictor  # Add predictor to global scope
     
     # Startup
     settings = get_settings()
@@ -35,17 +37,25 @@ async def lifespan(app: FastAPI):
         await model_loader.load_model()
         logger.info("Model loaded successfully")
         
-        # Store model_loader in app state for access in endpoints
+        # Create single PersonalityPredictor instance
+        predictor = PersonalityPredictor(model_loader)
+        logger.info("PersonalityPredictor initialized successfully")
+        
+        # Store both in app state for access in endpoints
         app.state.model_loader = model_loader
+        app.state.predictor = predictor  # Add predictor to app state
         
     except Exception as e:
-        logger.error(f"Failed to load model: {str(e)}")
+        logger.error(f"Failed to initialize application: {str(e)}")
         raise
     
     yield
     
     # Shutdown
     logger.info("Shutting down XGBoost Personality Prediction API")
+    predictor = None  # Clean up predictor reference
+    model_loader = None  # Clean up model loader reference
+
 def create_app() -> FastAPI:
     """
     Factory function to create and configure the FastAPI application.
@@ -60,15 +70,15 @@ def create_app() -> FastAPI:
     Returns:
         FastAPI: The fully configured application instance
     """
-    # Create FastAPI app with existing configuration
+    # Create FastAPI app with updated lifespan configuration
     app = FastAPI(
         title="XGBoost Personality Prediction API",
         description="API for predicting personality type (Introvert/Extrovert) using XGBoost model",
         version="1.0.0",
-        lifespan=lifespan  # Use the existing lifespan function
+        lifespan=lifespan  # Uses updated lifespan function
     )
     
-    # Add CORS middleware (preserving your existing configuration)
+    # Add CORS middleware (preserving existing configuration)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -77,45 +87,36 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     
-    # Include routers (preserving your existing configuration)
+    # Include routers (preserving existing configuration)
     app.include_router(health.router, prefix="/health", tags=["health"])
     app.include_router(predict.router, prefix="/predict", tags=["prediction"])
-    app.include_router(gui.router, prefix="/predict", tags=["gui"])  # Add GUI router
+    app.include_router(gui.router, prefix="/predict", tags=["gui"])
     
     # Mount static files for GUI assets
-    # This serves CSS/JS files from app/static/ directory
     try:
         app.mount("/static", StaticFiles(directory="app/static"), name="static")
     except RuntimeError:
-        # Directory doesn't exist yet - that's fine, GUI will work without custom styling
         logging.getLogger(__name__).info("Static directory not found - GUI will use default styling")
     
-    # Root endpoint (preserving your existing functionality)
+    # Root endpoint with health check for predictor
     @app.get("/")
     async def root():
-        """Root endpoint with API information."""
+        """Root endpoint with API information and status."""
         return {
             "message": "XGBoost Personality Prediction API",
             "version": "1.0.0",
             "docs": "/docs",
             "health": "/health",
-            "gui": "/predict/gui"  # Add GUI reference
+            "gui": "/predict/gui",
+            "predictor_loaded": predictor is not None  # Add predictor status
         }
     
     return app
 
-# ============================================================================
-# REPLACE the original app creation line with this:
-# ============================================================================
-
 # Create the application instance using the factory function
 app = create_app()
 
-
-# ============================================================================
-# Keep your existing main execution block unchanged:
-# ============================================================================
-
+# Keep existing main execution block unchanged
 if __name__ == "__main__":
     settings = get_settings()
     uvicorn.run(

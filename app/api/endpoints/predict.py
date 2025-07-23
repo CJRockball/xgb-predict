@@ -8,7 +8,6 @@ from typing import Dict, Any
 
 from app.schemas.request import SinglePredictionRequest, BatchPredictionRequest
 from app.schemas.response import SinglePredictionResponse, BatchPredictionResponse, ErrorResponse
-from app.models.predictor import PersonalityPredictor
 from app.api.endpoints.health import increment_prediction_count
 
 router = APIRouter()
@@ -18,32 +17,29 @@ logger = logging.getLogger(__name__)
 @router.post("/single", response_model=SinglePredictionResponse)
 async def predict_single(request: Request, prediction_request: SinglePredictionRequest):
     """
-    Make a single personality prediction.
+    Make a single personality prediction using singleton predictor.
     
     Args:
         request: FastAPI request object
         prediction_request: Single prediction request
-        
+    
     Returns:
         Single prediction response
     """
     try:
-        # Get model loader from app state
-        if not hasattr(request.app.state, 'model_loader'):
-            raise HTTPException(status_code=503, detail="Model not initialized")
+        # Get singleton predictor from app state (CHANGED)
+        if not hasattr(request.app.state, 'predictor'):
+            raise HTTPException(status_code=503, detail="Predictor not initialized")
         
-        model_loader = request.app.state.model_loader
+        predictor = request.app.state.predictor
         
-        if not model_loader.is_loaded():
-            raise HTTPException(status_code=503, detail="Model not loaded")
-        
-        # Create predictor
-        predictor = PersonalityPredictor(model_loader)
+        if predictor is None:
+            raise HTTPException(status_code=503, detail="Predictor not loaded")
         
         # Convert features to dictionary
         features = prediction_request.features.to_dict()
         
-        # Make prediction
+        # Make prediction using singleton predictor (CHANGED - no instantiation)
         result = predictor.predict_single(features)
         
         # Increment prediction counter
@@ -68,32 +64,29 @@ async def predict_single(request: Request, prediction_request: SinglePredictionR
 @router.post("/batch", response_model=BatchPredictionResponse)
 async def predict_batch(request: Request, prediction_request: BatchPredictionRequest):
     """
-    Make batch personality predictions.
+    Make batch personality predictions using singleton predictor.
     
     Args:
         request: FastAPI request object
         prediction_request: Batch prediction request
-        
+    
     Returns:
         Batch prediction response
     """
     try:
-        # Get model loader from app state
-        if not hasattr(request.app.state, 'model_loader'):
-            raise HTTPException(status_code=503, detail="Model not initialized")
+        # Get singleton predictor from app state (CHANGED)
+        if not hasattr(request.app.state, 'predictor'):
+            raise HTTPException(status_code=503, detail="Predictor not initialized")
         
-        model_loader = request.app.state.model_loader
+        predictor = request.app.state.predictor
         
-        if not model_loader.is_loaded():
-            raise HTTPException(status_code=503, detail="Model not loaded")
-        
-        # Create predictor
-        predictor = PersonalityPredictor(model_loader)
+        if predictor is None:
+            raise HTTPException(status_code=503, detail="Predictor not loaded")
         
         # Convert features to list of dictionaries
         features_list = [features.to_dict() for features in prediction_request.features]
         
-        # Make predictions
+        # Make predictions using singleton predictor (CHANGED - no instantiation)
         results = predictor.predict_batch(features_list)
         
         # Increment prediction counter

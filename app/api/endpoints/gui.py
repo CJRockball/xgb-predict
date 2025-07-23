@@ -1,16 +1,15 @@
 from fastapi import APIRouter, Request, Form, status, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from app.models.predictor import PersonalityPredictor  # Import PersonalityPredictor directly
 import logging
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 logger = logging.getLogger(__name__)
 
-# ------------------------------#
-# Render empty GUI form (GET)    #
-# ------------------------------#
+# --------------------------------#
+# Render empty GUI form (GET)     #
+# --------------------------------#
 @router.get(
     "/gui",
     response_class=HTMLResponse,
@@ -24,9 +23,9 @@ async def render_gui(request: Request):
         context={"request": request, "result": None}
     )
 
-# -----------------------------------#
+# ------------------------------------#
 # Handle submitted form data (POST)   #
-# -----------------------------------#
+# ------------------------------------#
 @router.post(
     "/gui",
     response_class=HTMLResponse,
@@ -43,7 +42,7 @@ async def handle_gui(
     friends_circle_size: float = Form(...),
     post_frequency: float = Form(...),
 ):
-    """Handle form submission and show prediction result"""
+    """Handle form submission and show prediction result using singleton predictor"""
     try:
         # Build feature dict identical to API schema
         features = {
@@ -56,19 +55,16 @@ async def handle_gui(
             "Post_frequency": post_frequency,
         }
 
-        # Get model loader from app state (same approach as predict.py)
-        if not hasattr(request.app.state, 'model_loader'):
-            raise HTTPException(status_code=503, detail="Model not initialized")
+        # Get singleton predictor from app state (CHANGED)
+        if not hasattr(request.app.state, 'predictor'):
+            raise HTTPException(status_code=503, detail="Predictor not initialized")
         
-        model_loader = request.app.state.model_loader
+        predictor = request.app.state.predictor
         
-        if not model_loader.is_loaded():
-            raise HTTPException(status_code=503, detail="Model not loaded")
+        if predictor is None:
+            raise HTTPException(status_code=503, detail="Predictor not loaded")
         
-        # Create predictor instance (same as predict.py)
-        predictor = PersonalityPredictor(model_loader)
-        
-        # Make prediction directly using PersonalityPredictor
+        # Make prediction using singleton predictor (CHANGED - no instantiation)
         prediction_result = predictor.predict_single(features)
         
         logger.info(f"GUI prediction successful: {prediction_result}")
@@ -78,12 +74,12 @@ async def handle_gui(
             name="gui_result.html",
             context={
                 "request": request,
-                "result": prediction_result,  # This contains the actual prediction data
+                "result": prediction_result,
                 "input": features,
             },
             status_code=status.HTTP_200_OK,
         )
-        
+    
     except HTTPException:
         # Re-raise HTTP exceptions as-is
         raise
