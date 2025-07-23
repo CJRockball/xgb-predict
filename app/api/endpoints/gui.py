@@ -47,13 +47,13 @@ async def handle_gui(
     try:
         # Build feature dict identical to API schema
         features = {
-            "time_spent_alone": time_spent_alone,
-            "stage_fear": stage_fear,
-            "social_event_attendance": social_event_attendance,
-            "going_outside": going_outside,
-            "drained_after_socializing": drained_after_socializing,
-            "friends_circle_size": friends_circle_size,
-            "post_frequency": post_frequency,
+            "Time_spent_Alone": time_spent_alone,
+            "Stage_fear": stage_fear,
+            "Social_event_attendance": social_event_attendance,
+            "Going_outside": going_outside,
+            "Drained_after_socializing": drained_after_socializing,
+            "Friends_circle_size": friends_circle_size,
+            "Post_frequency": post_frequency,
         }
 
         # Get model loader from app state (same approach as predict.py)
