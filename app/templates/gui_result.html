@@ -1,34 +1,85 @@
+<!-- app/templates/gui_result.html (Enhanced while preserving original design) -->
 {% extends "base.html" %}
 {% block title %}Prediction Result{% endblock %}
 {% block content %}
 
-<h2 class="mb-3">Prediction Result</h2>
+<div class="container mt-4">
+    <h2>Prediction Result</h2>
+    
+    <div class="result-summary mb-4">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Prediction Results</h5>
+                        <p class="card-text">
+                            <strong>Personality:</strong> 
+                            <span class="badge badge-{{ 'success' if result.prediction == 'Extrovert' else 'info' }}">
+                                {{ result.prediction }}
+                            </span>
+                        </p>
+                        <p class="card-text">
+                            <strong>Confidence:</strong> {{ "%.1f%%" | format(result.confidence * 100) }}
+                        </p>
+                        <p class="card-text">
+                            <strong>Probability (Introvert):</strong> {{ "%.1f%%" | format(result.probabilities.Introvert * 100) }}
+                        </p>
+                        <p class="card-text">
+                            <strong>Probability (Extrovert):</strong> {{ "%.1f%%" | format(result.probabilities.Extrovert * 100) }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Performance Info</h5>
+                        <p class="card-text">
+                            <strong>Processing Time:</strong> {{ processing_time }}
+                        </p>
+                        <p class="card-text">
+                            <strong>Cache Status:</strong> 
+                            <span class="badge badge-{{ 'success' if cache_hit else 'warning' }}">
+                                {{ 'Cache Hit' if cache_hit else 'Fresh Calculation' }}
+                            </span>
+                        </p>
+                        {% if cache_hit %}
+                        <small class="text-muted">
+                            This prediction was served from cache for faster response.
+                        </small>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-<div class="alert alert-info">
-    <strong>Personality:</strong> {{ result.prediction }}<br/>
-    <strong>Confidence:</strong> {{ "%.1f%%" | format(result.confidence * 100) }}<br/>
-    <strong>Probability (Introvert):</strong> {{ "%.1f%%" | format(result.probabilities.Introvert * 100) }}<br/>
-    <strong>Probability (Extrovert):</strong> {{ "%.1f%%" | format(result.probabilities.Extrovert * 100) }}
+    <h4>Input Recap</h4>
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Feature</th>
+                    <th>Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for k, v in input.items() %}
+                <tr>
+                    <td>{{ k.replace('_', ' ').title() }}</td>
+                    <td>{{ v }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-4">
+        <a href="/predict/gui" class="btn btn-primary">Predict Another</a>
+        <a href="/docs" class="btn btn-outline-secondary">API Documentation</a>
+        <a href="/metrics" class="btn btn-outline-info">View Metrics</a>
+    </div>
 </div>
-
-<h4 class="mt-4">Input Recap</h4>
-<table class="table table-sm table-striped">
-    <thead>
-        <tr>
-            <th>Feature</th>
-            <th>Value</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for k, v in input.items() %}
-        <tr>
-            <td>{{ k }}</td>
-            <td>{{ v }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-
-<a class="btn btn-outline-primary" href="/predict/gui">Predict Another</a>
 
 {% endblock %}

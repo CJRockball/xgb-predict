@@ -2,7 +2,7 @@
 Response schemas for the API.
 """
 
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 
 
@@ -33,7 +33,7 @@ class SinglePredictionResponse(BaseModel):
     success: bool = Field(True, description="Whether the prediction was successful")
     result: PredictionResult = Field(..., description="Prediction result")
     message: str = Field("Prediction completed successfully", description="Response message")
-
+    cache_stats: Optional[Dict[str, Any]] = None  # New field for cache info
 
 class BatchPredictionResponse(BaseModel):
     """Response for batch prediction."""
@@ -42,7 +42,7 @@ class BatchPredictionResponse(BaseModel):
     results: List[PredictionResult] = Field(..., description="List of prediction results")
     count: int = Field(..., description="Number of predictions made")
     message: str = Field("Batch prediction completed successfully", description="Response message")
-
+    cache_stats: Optional[Dict[str, Any]] = None  # New field for cache info
 
 class HealthResponse(BaseModel):
     """Health check response."""

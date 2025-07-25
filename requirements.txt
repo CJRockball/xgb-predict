@@ -1,3 +1,4 @@
+# requirements.txt (Enhanced with original dependencies preserved)
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
 pydantic==2.7.4
@@ -10,7 +11,13 @@ python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 prometheus-client==0.17.1
 
+# GUI Dependencies (preserved from original)
 jinja2==3.1.3
 python-multipart==0.0.9
 aiofiles==23.2.1
 psutil
+
+# Production Dependencies (added)
+redis==5.0.1
+prometheus-fastapi-instrumentator==6.1.0
+gunicorn==21.2.0
