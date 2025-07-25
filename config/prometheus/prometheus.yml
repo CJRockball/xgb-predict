@@ -24,7 +24,7 @@ scrape_configs:
   # Redis metrics (if redis-exporter is added)
   - job_name: 'redis'
     static_configs:
-      - targets: ['redis:6379']
+      - targets: ['redis-exporter:9121']  # Change to exporter port
     scrape_interval: 15s
 
   # Node exporter for system metrics
