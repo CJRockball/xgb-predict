@@ -163,7 +163,7 @@ services:
 
   # Grafana
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:10.3.3
     container_name: xgb-grafana
     ports:
       - "3000:3000"
@@ -183,6 +183,10 @@ services:
       - GF_DATAPROXY_TIMEOUT=300
       - GF_DATAPROXY_KEEP_ALIVE_SECONDS=300
       - GF_LOG_LEVEL=info
+      # Make sure only one instance
+      - GF_FEATURE_TOGGLES_DISABLE_PLAYLISTS=true
+      - GF_DATABASE_WAL=false
+      - GF_DATABASE_LOCKING_MODE=immediate
     volumes:
       - grafana_data:/var/lib/grafana
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -208,7 +212,7 @@ services:
 
   # Node Exporter for System Metrics
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.8.1
     container_name: xgb-node-exporter
     command:
       - '--path.rootfs=/host'
