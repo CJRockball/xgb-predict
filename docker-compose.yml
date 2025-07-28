@@ -218,7 +218,18 @@ services:
       - '--path.rootfs=/host'
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
-      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    # 1) Disable *all* default collectors
+      - '--collector.disable-defaults'
+    # 2) Re-enable ONLY the collectors you need
+      - '--collector.cpu'
+      - '--collector.meminfo'
+      - '--collector.loadavg'
+      - '--collector.filesystem'
+      - '--collector.diskstats'
+      - '--collector.time'
+      # ignore container only mount points and pseudo devices
+      - '--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|var/lib/docker/.+)($|/)'
+      - '--collector.diskstats.ignored-devices=^(ram|loop|fd|(h|s|v)d[a-z])\\d+$'    
     volumes:
       - '/:/host:ro,rslave'
     networks:
