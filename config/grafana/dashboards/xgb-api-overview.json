@@ -1,0 +1,97 @@
+{
+  "id": null,
+  "title": "XGBoost API Overview",
+  "tags": ["xgboost", "fastapi", "redis"],
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "",
+  "schemaVersion": 37,
+  "version": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request rate (req/s)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(predictions_total[1m])",
+          "legendFormat": "{{prediction_type}}/{{cache_status}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "P95 latency (ms)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, rate(prediction_latency_seconds_bucket[5m]))",
+          "legendFormat": "p95"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 }
+    },
+    {
+      "type": "gauge",
+      "title": "Redis cache hit % (5 min)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "100 * (rate(predictions_total{cache_status=\"hit\"}[5m]) / rate(predictions_total[5m]))",
+          "legendFormat": "hit%"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              { "color": "red", "value": 0 },
+              { "color": "orange", "value": 80 },
+              { "color": "green", "value": 95 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "x": 0, "y": 8, "w": 6, "h": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "xgb-api-1 CPU / RAM",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(container_cpu_usage_seconds_total{container=\"xgb-api-1\"}[2m])",
+          "legendFormat": "CPU"
+        },
+        {
+          "expr": "sum(container_memory_usage_bytes{container=\"xgb-api-1\"})",
+          "legendFormat": "RAM",
+          "yaxis": 2
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "RAM" },
+            "properties": [
+              { "id": "unit", "value": "bytes" },
+              { "id": "custom.axisPlacement", "value": "right" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "CPU" },
+            "properties": [
+              { "id": "unit", "value": "cores" }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "x": 6, "y": 8, "w": 18, "h": 8 }
+    }
+  ]
+}

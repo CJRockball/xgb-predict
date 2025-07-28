@@ -1,7 +1,6 @@
 # config/prometheus/prometheus.yml
 global:
   scrape_interval: 15s
-  scrape_timeout: 60s
   evaluation_interval: 15s
 
 rule_files:
@@ -19,15 +18,16 @@ scrape_configs:
   # Nginx metrics (if nginx-prometheus-exporter is added)
   - job_name: 'nginx'
     static_configs:
-      - targets: ['nginx:9113']
+      - targets: ['nginx-exporter:9113']
     scrape_interval: 15s
+    scrape_timeout: 15s
 
   # Redis metrics (if redis-exporter is added)
   - job_name: 'redis'
     static_configs:
       - targets: ['redis-exporter:9121']  # Change to exporter port
     scrape_interval: 15s
-    scrape_timeout: 60s
+    scrape_timeout: 15s
 
   # Node exporter for system metrics
   - job_name: 'node-exporter'

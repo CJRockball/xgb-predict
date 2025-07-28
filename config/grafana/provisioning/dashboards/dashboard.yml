@@ -1,0 +1,13 @@
+apiVersion: 1
+
+providers:
+  - name: 'XGBoost API Dashboards'  # Unique name
+    orgId: 1                       # Default organization ID
+    folder: ''                     # Root folder; change to 'XGBoost' if needed
+    type: file                     # File-based provisioning
+    disableDeletion: false         # Allow UI deletion if needed
+    updateIntervalSeconds: 10      # Scan every 10s for changes
+    allowUiUpdates: true           # Allow editing in UI
+    options:
+      path: /var/lib/grafana/dashboards  # Internal container path (must match volume mount)
+      foldersFromFilesStructure: true    # Create folders based on file structure
