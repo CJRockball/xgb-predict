@@ -1,53 +1,64 @@
-# app/api/endpoints/gui.py (Enhanced while preserving original functionality)
+"""
+HTML GUI routes – now entirely delegate prediction work to the central
+prediction_service so that metrics, caching and business logic remain in a
+single place.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Dict
+
 from fastapi import APIRouter, Request, Form, status, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-import logging
-import time
 from prometheus_client import Counter, Histogram
+
+from app.services.prediction_service import predict as predict_service
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 logger = logging.getLogger(__name__)
 
-# Prometheus metrics for GUI
-gui_requests = Counter(
-    'gui_requests_total',
-    'Total GUI requests',
-    ['endpoint', 'method']
+# --------------------------------------------------------------------------- #
+# GUI-specific Prometheus metrics                                             #
+# --------------------------------------------------------------------------- #
+_gui_requests_total = Counter(
+    "gui_requests_total",
+    "Total GUI form requests",
 )
 
-gui_prediction_duration = Histogram(
-    'gui_prediction_duration_seconds',
-    'Time spent on GUI predictions'
+_gui_latency = Histogram(
+    "gui_prediction_latency_seconds",
+    "Latency of GUI predictions",
+    buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5),
 )
 
-# --------------------------------#
-# Render empty GUI form (GET)    #
-# --------------------------------#
+
+# --------------------------------------------------------------------------- #
+# GET – render empty form                                                     #
+# --------------------------------------------------------------------------- #
 @router.get(
     "/gui",
     response_class=HTMLResponse,
-    tags=["gui"],
-    summary="Render GUI form for single prediction",
+    summary="Render GUI form",
 )
 async def render_gui(request: Request):
-    """Render the GUI form for single prediction (preserved from original)"""
-    gui_requests.labels(endpoint='gui_form', method='GET').inc()
-    
+    _gui_requests_total.inc()
     return templates.TemplateResponse(
-        name="gui_form.html",
-        context={"request": request, "result": None}
+        "gui_form.html",
+        {"request": request, "result": None},
     )
 
-# ------------------------------------#
-# Handle submitted form data (POST)  #
-# ------------------------------------#
+
+# --------------------------------------------------------------------------- #
+# POST – handle form submission                                               #
+# --------------------------------------------------------------------------- #
 @router.post(
     "/gui",
     response_class=HTMLResponse,
-    tags=["gui"],
-    summary="Handle form submission and show prediction with caching",
+    summary="Handle GUI form submission",
 )
 async def handle_gui(
     request: Request,
@@ -59,16 +70,11 @@ async def handle_gui(
     friends_circle_size: float = Form(...),
     post_frequency: float = Form(...),
 ):
-    """
-    Handle form submission and show prediction result using singleton predictor.
-    Enhanced with Redis caching for improved performance.
-    """
-    start_time = time.time()
-    gui_requests.labels(endpoint='gui_predict', method='POST').inc()
-    
+    start = time.perf_counter()
+
     try:
-        # Build feature dict identical to API schema (preserved from original)
-        features = {
+        # Convert raw form inputs to model-column mapping
+        features: Dict = {
             "Time_spent_Alone": time_spent_alone,
             "Stage_fear": stage_fear,
             "Social_event_attendance": social_event_attendance,
@@ -78,73 +84,41 @@ async def handle_gui(
             "Post_frequency": post_frequency,
         }
 
-        # Get singleton predictor from app state (preserved from original)
-        if not hasattr(request.app.state, 'predictor'):
-            raise HTTPException(status_code=503, detail="Predictor not initialized")
-        
         predictor = request.app.state.predictor
-        redis_cache = getattr(request.app.state, 'redis_cache', None)
-        
-        if predictor is None:
-            raise HTTPException(status_code=503, detail="Predictor not loaded")
-        
-        # Try to get from cache first (new feature)
-        prediction_result = None
-        cache_hit = False
-        
-        if redis_cache:
-            try:
-                prediction_result = await redis_cache.get_cached_prediction(features)
-                if prediction_result:
-                    cache_hit = True
-                    prediction_result['cache_hit'] = True
-                    logger.info("GUI prediction served from cache")
-            except Exception as cache_error:
-                logger.warning(f"Cache retrieval failed: {cache_error}")
-        
-        # Make prediction if not cached (preserved original logic)
-        if not prediction_result:
-            prediction_result = predictor.predict_single(features)
-            prediction_result['cache_hit'] = False
-            
-            # Cache the result (new feature)
-            if redis_cache:
-                try:
-                    await redis_cache.set_cached_prediction(features, prediction_result)
-                    logger.info("GUI prediction cached for future use")
-                except Exception as cache_error:
-                    logger.warning(f"Cache storage failed: {cache_error}")
-        
-        # Record metrics
-        gui_prediction_duration.observe(time.time() - start_time)
-        logger.info(f"GUI prediction successful: {prediction_result}")
+        redis_cache = getattr(request.app.state, "redis_cache", None)
 
-        # Render result page (preserved from original)
+        result = await predict_service(
+            features=features,
+            predictor=predictor,
+            redis_cache=redis_cache,
+            source="gui",
+        )
+
+        elapsed = time.perf_counter() - start
+        _gui_latency.observe(elapsed)
+
         return templates.TemplateResponse(
-            name="gui_result.html",
-            context={
+            "gui_result.html",
+            {
                 "request": request,
-                "result": prediction_result,
+                "result": result,
                 "input": features,
-                "cache_hit": cache_hit,  # Added cache status for display
-                "processing_time": f"{(time.time() - start_time) * 1000:.1f}ms"  # Added timing info
+                "cache_hit": result.get("cache_hit", False),
+                "processing_time": f"{elapsed * 1_000:.1f} ms",
             },
             status_code=status.HTTP_200_OK,
         )
-        
+
     except HTTPException:
-        # Re-raise HTTP exceptions as-is (preserved from original)
         raise
-    except Exception as e:
-        logger.error(f"GUI prediction failed: {str(e)}")
-        
-        # Render error in the form (preserved from original)
+    except Exception as exc:  # pragma: no cover
+        logger.exception("GUI prediction failed: %s", exc)
         return templates.TemplateResponse(
-            name="gui_form.html",
-            context={
+            "gui_form.html",
+            {
                 "request": request,
                 "result": None,
-                "error_message": f"Prediction failed: {str(e)}"
+                "error_message": f"Prediction failed: {exc}",
             },
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
